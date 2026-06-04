@@ -129,7 +129,7 @@ final class NFCService: NSObject, ObservableObject {
         
         // Create NFC session on main thread, delegate runs on background
         session = NFCTagReaderSession(
-            pollingOption: [.iso14443, .iso15693, .iso18092],
+            pollingOption: [.iso14443],
             delegate: self,
             queue: nil
         )
@@ -204,16 +204,32 @@ extension NFCService: NFCTagReaderSessionDelegate {
                 return
             }
             
-            // Extract tag identifier based on type
-            let tagId = self.extractTagIdentifier(from: tag)
-            let tagHash = self.generateTagHash(from: tagId)
-            
-            print("✅ NFC tag detected (hash prefix: \(tagHash.prefix(8)))")
-            print("🔐 Tag hash: \(tagHash.prefix(16))...")
-            
-            // Handle based on mode on MainActor
-            Task { @MainActor in
-                self.processDetectedTag(tagId: tagId, tagHash: tagHash)
+            // Prefer a GetUp NDEF URL when the tag has been provisioned
+            // with the production payload. Fall back to the chip UID so
+            // blank tags and older local bindings still work.
+            let fallbackTagId = self.extractTagIdentifier(from: tag)
+            let fallbackTagHash = self.generateTagHash(from: fallbackTagId)
+
+            self.readNDEFURL(from: tag) { url in
+                let resolvedTagId: String
+                let resolvedTagHash: String
+
+                if let url, let link = NFCDeepLinkService.parse(url) {
+                    resolvedTagId = link.tagID
+                    resolvedTagHash = self.generateTagHash(from: link.tagID)
+                    print("🔗 GetUp NDEF URL detected for tag \(link.tagID.redactedTagID)")
+                } else {
+                    resolvedTagId = fallbackTagId
+                    resolvedTagHash = fallbackTagHash
+                    print("🏷️ Falling back to physical NFC UID for tag binding")
+                }
+
+                print("✅ NFC tag detected (hash prefix: \(resolvedTagHash.prefix(8)))")
+
+                // Handle based on mode on MainActor
+                Task { @MainActor in
+                    self.processDetectedTag(tagId: resolvedTagId, tagHash: resolvedTagHash)
+                }
             }
         }
     }
@@ -269,6 +285,65 @@ extension NFCService: NFCTagReaderSessionDelegate {
         @unknown default:
             return UUID().uuidString
         }
+    }
+
+    nonisolated private func readNDEFURL(from tag: NFCTag, completion: @escaping (URL?) -> Void) {
+        guard let ndefTag = ndefCompatibleTag(from: tag) else {
+            completion(nil)
+            return
+        }
+
+        ndefTag.queryNDEFStatus { status, _, error in
+            guard error == nil, status != .notSupported else {
+                completion(nil)
+                return
+            }
+
+            ndefTag.readNDEF { message, error in
+                guard error == nil, let message else {
+                    completion(nil)
+                    return
+                }
+
+                completion(Self.extractURL(from: message))
+            }
+        }
+    }
+
+    nonisolated private func ndefCompatibleTag(from tag: NFCTag) -> (any NFCNDEFTag)? {
+        switch tag {
+        case .iso7816(let iso7816Tag):
+            return iso7816Tag
+        case .iso15693(let iso15693Tag):
+            return iso15693Tag
+        case .feliCa(let felicaTag):
+            return felicaTag
+        case .miFare(let mifareTag):
+            return mifareTag
+        @unknown default:
+            return nil
+        }
+    }
+
+    nonisolated private static func extractURL(from message: NFCNDEFMessage) -> URL? {
+        for record in message.records {
+            if let url = record.wellKnownTypeURIPayload() {
+                return url
+            }
+
+            if record.typeNameFormat == .absoluteURI,
+               let value = String(data: record.type, encoding: .utf8),
+               let url = URL(string: value) {
+                return url
+            }
+
+            if let value = String(data: record.payload, encoding: .utf8),
+               let url = URL(string: value) {
+                return url
+            }
+        }
+
+        return nil
     }
 }
 

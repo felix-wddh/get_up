@@ -17,6 +17,27 @@ func verifyTag(scannedHash: String, expectedHash: String) -> Bool {
     return result == 0
 }
 
+func parseGetUpNFCTagID(from url: URL) -> String? {
+    guard let scheme = url.scheme?.lowercased() else { return nil }
+
+    let tagID: String?
+    if scheme == "https" {
+        let host = url.host?.lowercased()
+        guard host == "getupapp.de" || host == "www.getupapp.de" else { return nil }
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard components.count >= 2, components[0] == "nfc" else { return nil }
+        tagID = components[1]
+    } else if scheme == "getup", url.host?.lowercased() == "nfc" {
+        tagID = url.pathComponents.filter { $0 != "/" }.first
+    } else {
+        return nil
+    }
+
+    guard let tagID, (6...96).contains(tagID.count) else { return nil }
+    guard tagID.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+    return tagID
+}
+
 // Tests
 print("🧪 Running Unit Tests for Hashing & Verification...")
 
@@ -43,5 +64,20 @@ print("✅ Test 3: Verification fails for non-matching hashes")
 // Test 4: Privacy (No raw ID in hash)
 assert(!hash.contains(testTagId), "❌ Hash contains raw identifier")
 print("✅ Test 4: Privacy check - hash does not contain raw identifier")
+
+// Test 5: HTTPS NFC URL parsing
+let nfcURL = URL(string: "https://getupapp.de/nfc/getup-demo-001")!
+assert(parseGetUpNFCTagID(from: nfcURL) == "getup-demo-001", "❌ Failed to parse production NFC URL")
+print("✅ Test 5: Production NFC URL parses")
+
+// Test 6: Custom scheme debug URL parsing
+let debugURL = URL(string: "getup://nfc/local-test-001")!
+assert(parseGetUpNFCTagID(from: debugURL) == "local-test-001", "❌ Failed to parse debug NFC URL")
+print("✅ Test 6: Debug NFC URL parses")
+
+// Test 7: Reject non-GetUp domain
+let foreignURL = URL(string: "https://example.com/nfc/getup-demo-001")!
+assert(parseGetUpNFCTagID(from: foreignURL) == nil, "❌ Accepted foreign NFC URL")
+print("✅ Test 7: Foreign URL rejected")
 
 print("\n🎉 All logic tests passed!")

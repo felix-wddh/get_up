@@ -13,8 +13,10 @@ struct NFCScanView: View {
 
     @StateObject private var nfcService = NFCService.shared
     @StateObject private var safetyService = SafetyService.shared
+    private let alarmService = AlarmService.shared
 
     @State private var expectedTagHash: String?
+    @State private var isStoppingAlarm = false
     @State private var showEmergencyAlert = false
     @State private var isPressingEmergency = false
     @State private var emergencyProgress: CGFloat = 0
@@ -362,14 +364,22 @@ struct NFCScanView: View {
     }
 
     private var statusTitle: String {
+        if isStoppingAlarm {
+            return "Stopping alarm"
+        }
+
         switch nfcService.scanState {
-        case .idle, .scanning: return "Scan to stop alarm"
+        case .idle, .scanning: return "Scan NFC to stop alarm"
         case .success:          return "You're up."
         case .failed:           return "That's not your tag."
         }
     }
 
     private var statusSubtitle: String {
+        if isStoppingAlarm {
+            return "GetUp verified your tag."
+        }
+
         switch nfcService.scanState {
         case .idle, .scanning: return "Hold the top of your iPhone near your NFC tag."
         case .success:          return "Have a good morning."
@@ -389,7 +399,8 @@ struct NFCScanView: View {
     }
 
     private func loadExpectedTagHash() {
-        guard let alarmIdString = appState.pendingAlarmId,
+        let verificationAlarmIdString = appState.pendingVerificationAlarmId ?? appState.pendingAlarmId
+        guard let alarmIdString = verificationAlarmIdString,
               let alarmId = UUID(uuidString: alarmIdString) else {
             print("⚠️ No pending alarm ID")
             return
@@ -427,11 +438,31 @@ struct NFCScanView: View {
     private func handleScanResult(success: Bool, tagId: String?, tagHash: String?) {
         if success {
             print("✅ Tag verified successfully")
+            isStoppingAlarm = true
+            stopPendingAlarmAfterVerification(markVerified: true)
 
             // Dismiss after short delay
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 appState.completeScan()
             }
+        }
+    }
+
+    private func stopPendingAlarmAfterVerification(markVerified: Bool) {
+        guard let alarmIdString = appState.pendingAlarmId,
+              let alarmId = UUID(uuidString: alarmIdString) else {
+            print("⚠️ Cannot stop alarm: missing pending AlarmKit ID")
+            return
+        }
+
+        if markVerified {
+            appState.markNFCVerifiedForPendingAlarm()
+        }
+
+        do {
+            try alarmService.stopAlarm(id: alarmId)
+        } catch {
+            print("❌ Failed to stop AlarmKit alarm after NFC verification: \(error)")
         }
     }
 
@@ -484,6 +515,7 @@ struct NFCScanView: View {
     private func performEmergencyStop() {
         safetyService.registerBypass()
         nfcService.stopScanning()
+        stopPendingAlarmAfterVerification(markVerified: false)
         appState.completeScan()
     }
 }

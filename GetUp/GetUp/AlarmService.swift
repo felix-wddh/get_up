@@ -2,6 +2,7 @@ import Foundation
 import AlarmKit
 import ActivityKit
 import AppIntents
+import SwiftUI
 
 // MARK: - Alarm Metadata
 
@@ -94,9 +95,15 @@ final class AlarmService: ObservableObject {
         // the alarm fires. Falls back to the spec'd attention-grabbing copy
         // when no custom label is set on the alarm.
         let alertTitle = entity.label.isEmpty ? "Get the fuck up!" : entity.label
+        let scanButton = AlarmButton(
+            text: "Scan NFC to stop alarm",
+            textColor: .white,
+            systemImageName: "sensor.tag.radiowaves.forward"
+        )
         let alertPresentation = AlarmPresentation.Alert(
             title: LocalizedStringResource(stringLiteral: alertTitle),
-            secondaryButtonBehavior: entity.snoozePolicy != .disabled ? .countdown : nil
+            secondaryButton: scanButton,
+            secondaryButtonBehavior: .custom
         )
         
         let presentation = AlarmPresentation(
@@ -117,14 +124,23 @@ final class AlarmService: ObservableObject {
             tintColor: .cyan
         )
         
-        // Create stop intent that opens the app
-        let stopIntent = StopAlarmIntent(alarmId: alarmId.uuidString)
+        // Custom action that opens GetUp into NFC scanning. It is deliberately
+        // not the stop intent: the alarm is stopped only after NFC verifies.
+        let scanIntent = ScanTagIntent(
+            alarmId: alarmId.uuidString,
+            verificationAlarmId: alarmId.uuidString
+        )
+        let guardedStopIntent = StopRequiresNFCIntent(
+            alarmId: alarmId.uuidString,
+            verificationAlarmId: alarmId.uuidString
+        )
         
         // Create configuration
         let configuration = AlarmManager.AlarmConfiguration<GetUpAlarmMetadata>.alarm(
             schedule: schedule,
             attributes: attributes,
-            stopIntent: stopIntent
+            stopIntent: guardedStopIntent,
+            secondaryIntent: scanIntent
         )
         
         // Schedule the alarm
@@ -144,6 +160,76 @@ final class AlarmService: ObservableObject {
         Task {
             await refreshCount()
         }
+    }
+
+    /// Stop a currently ringing system alarm after NFC verification.
+    func stopAlarm(id: UUID) throws {
+        do {
+            try manager.stop(id: id)
+            print("🛑 Stopped alarm \(id) after NFC verification")
+        } catch {
+            print("⚠️ Stop failed for alarm \(id), cancelling instead: \(error)")
+            try manager.cancel(id: id)
+            print("🗑️ Cancelled alarm \(id) after NFC verification")
+        }
+
+        Task {
+            await refreshCount()
+        }
+    }
+
+    /// Re-arm an alarm immediately after a system stop swipe. This keeps the
+    /// swipe non-final while iOS still owns the unavoidable stop control.
+    func rearmStoppedAlarmForNFC(verificationAlarmId: UUID) async throws -> UUID {
+        let alarmId = UUID()
+        let schedule = AlarmKit.Alarm.Schedule.fixed(Date().addingTimeInterval(1))
+
+        let scanButton = AlarmButton(
+            text: "Scan NFC to stop alarm",
+            textColor: .white,
+            systemImageName: "sensor.tag.radiowaves.forward"
+        )
+        let alertPresentation = AlarmPresentation.Alert(
+            title: "Scan NFC to stop alarm",
+            secondaryButton: scanButton,
+            secondaryButtonBehavior: .custom
+        )
+        let presentation = AlarmPresentation(alert: alertPresentation)
+
+        let metadata = GetUpAlarmMetadata(
+            alarmEntityId: verificationAlarmId.uuidString,
+            label: "GetUp",
+            requiresNFC: true,
+            tagHash: nil
+        )
+
+        let attributes = AlarmAttributes<GetUpAlarmMetadata>(
+            presentation: presentation,
+            metadata: metadata,
+            tintColor: .cyan
+        )
+
+        let scanIntent = ScanTagIntent(
+            alarmId: alarmId.uuidString,
+            verificationAlarmId: verificationAlarmId.uuidString
+        )
+        let guardedStopIntent = StopRequiresNFCIntent(
+            alarmId: alarmId.uuidString,
+            verificationAlarmId: verificationAlarmId.uuidString
+        )
+
+        let configuration = AlarmManager.AlarmConfiguration<GetUpAlarmMetadata>.alarm(
+            schedule: schedule,
+            attributes: attributes,
+            stopIntent: guardedStopIntent,
+            secondaryIntent: scanIntent
+        )
+
+        let alarm = try await manager.schedule(id: alarmId, configuration: configuration)
+        print("🔁 Re-armed NFC-required alarm \(alarm.id) for verification alarm \(verificationAlarmId)")
+
+        await refreshCount()
+        return alarm.id
     }
     
     /// Cancel alarm by entity

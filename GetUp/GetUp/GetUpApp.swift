@@ -46,6 +46,7 @@ struct GetUpApp: App {
 /// Root view handling navigation and NFC overlay
 struct RootView: View {
     @EnvironmentObject private var appState: AppState
+    @StateObject private var nfcLinkService = NFCDeepLinkService.shared
     
     var body: some View {
         ZStack {
@@ -67,6 +68,25 @@ struct RootView: View {
         }
         .animation(DesignSystem.Animation.smooth, value: appState.hasCompletedOnboarding)
         .animation(DesignSystem.Animation.smooth, value: appState.shouldShowNFCScan)
+        .onOpenURL { url in
+            nfcLinkService.handle(url: url)
+        }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            guard let url = activity.webpageURL else { return }
+            nfcLinkService.handle(url: url)
+        }
+        .sheet(isPresented: Binding(
+            get: { nfcLinkService.isPresenting },
+            set: { isPresented in
+                if !isPresented {
+                    nfcLinkService.dismiss()
+                }
+            }
+        )) {
+            NFCDeepLinkResolverView()
+                .environmentObject(appState)
+                .presentationDetents([.medium])
+        }
         // Inject the chosen UI language at the root. `Text(_:)`, Date and
         // Number formatters, and `Calendar.…StandaloneWeekdaySymbols` all
         // follow this environment value — so switching language in
@@ -138,7 +158,13 @@ final class AppState: ObservableObject {
     static let shared = AppState()
     
     @Published var shouldShowNFCScan = false
+    /// AlarmKit ID that should be stopped after NFC verifies. This may be a
+    /// short-lived re-armed alarm, not necessarily the persisted alarm ID.
     @Published var pendingAlarmId: String?
+    /// Persisted alarm ID used to look up the bound NFC tag. Kept separate
+    /// because the AlarmKit stop path can re-arm using a fresh system ID.
+    @Published var pendingVerificationAlarmId: String?
+    @Published private(set) var nfcVerifiedAlarmId: String?
     @Published var showDataResetAlert = false
     /// Shared sheet trigger so any tab's burger menu can open Settings.
     @Published var showingSettings: Bool = false
@@ -192,16 +218,43 @@ final class AppState: ObservableObject {
     }
     
     func triggerNFCScan(alarmId: String) {
+        triggerNFCScan(alarmId: alarmId, verificationAlarmId: alarmId)
+    }
+
+    func triggerNFCScan(alarmId: String, verificationAlarmId: String) {
         pendingAlarmId = alarmId
+        pendingVerificationAlarmId = verificationAlarmId
+        nfcVerifiedAlarmId = nil
         shouldShowNFCScan = true
+    }
+
+    func retargetPendingNFCScan(alarmId: String, verificationAlarmId: String) {
+        pendingAlarmId = alarmId
+        pendingVerificationAlarmId = verificationAlarmId
+        nfcVerifiedAlarmId = nil
+        shouldShowNFCScan = true
+    }
+
+    func markNFCVerifiedForPendingAlarm() {
+        nfcVerifiedAlarmId = pendingAlarmId
+    }
+
+    func isNFCVerified(alarmId: String) -> Bool {
+        nfcVerifiedAlarmId == alarmId
     }
     
     func completeScan() {
         shouldShowNFCScan = false
         pendingAlarmId = nil
+        pendingVerificationAlarmId = nil
     }
     
     func resetData() {
+        shouldShowNFCScan = false
+        pendingAlarmId = nil
+        pendingVerificationAlarmId = nil
+        nfcVerifiedAlarmId = nil
+
         // Reset UserDefaults
         hasCompletedOnboarding = false
         getUpModeEnabled = true

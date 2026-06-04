@@ -21,11 +21,13 @@
 		E91234560015 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550015 /* OnboardingView.swift */; };
 		E91234560016 /* AnalyticsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550016 /* AnalyticsTab.swift */; };
 		E91234560017 /* LanguagePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550017 /* LanguagePickerView.swift */; };
-		E91234560040 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E91234550040 /* Localizable.xcstrings */; };
-		E91234560041 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E91234550041 /* InfoPlist.xcstrings */; };
+		E91234560018 /* NFCDeepLinkResolverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550018 /* NFCDeepLinkResolverView.swift */; };
+		E91234560019 /* Services/NFCDeepLinkService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550019 /* Services/NFCDeepLinkService.swift */; };
 		E91234560020 /* Alarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550020 /* Alarm.swift */; };
 		E91234560021 /* AlarmRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550021 /* AlarmRepository.swift */; };
 		E91234560030 /* Services/SafetyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234550030 /* Services/SafetyService.swift */; };
+		E91234560040 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E91234550040 /* Localizable.xcstrings */; };
+		E91234560041 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E91234550041 /* InfoPlist.xcstrings */; };
 		E91234720015 /* AppLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91234710015 /* AppLogo.swift */; };
 /* End PBXBuildFile section */
 
@@ -47,11 +49,13 @@
 		E91234550015 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		E91234550016 /* AnalyticsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsTab.swift; sourceTree = "<group>"; };
 		E91234550017 /* LanguagePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguagePickerView.swift; sourceTree = "<group>"; };
-		E91234550040 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		E91234550041 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		E91234550018 /* NFCDeepLinkResolverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCDeepLinkResolverView.swift; sourceTree = "<group>"; };
+		E91234550019 /* Services/NFCDeepLinkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/NFCDeepLinkService.swift; sourceTree = "<group>"; };
 		E91234550020 /* Alarm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Alarm.swift; sourceTree = "<group>"; };
 		E91234550021 /* AlarmRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmRepository.swift; sourceTree = "<group>"; };
 		E91234550030 /* Services/SafetyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SafetyService.swift; sourceTree = "<group>"; };
+		E91234550040 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		E91234550041 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		E91234710015 /* AppLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogo.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -111,6 +115,7 @@
 				E91234550017 /* LanguagePickerView.swift */,
 				E91234710015 /* AppLogo.swift */,
 				E91234550003 /* NFCScanView.swift */,
+				E91234550018 /* NFCDeepLinkResolverView.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -121,6 +126,7 @@
 				E91234550006 /* AlarmService.swift */,
 				E91234550005 /* AlarmIntents.swift */,
 				E91234550004 /* NFCService.swift */,
+				E91234550019 /* Services/NFCDeepLinkService.swift */,
 				E91234550030 /* Services/SafetyService.swift */,
 			);
 			name = Services;
@@ -220,12 +226,14 @@
 				E91234560014 /* CreateAlarmSheet.swift in Sources */,
 				E91234560003 /* NFCScanView.swift in Sources */,
 				E91234560004 /* NFCService.swift in Sources */,
+				E91234560019 /* Services/NFCDeepLinkService.swift in Sources */,
 				E91234560005 /* AlarmIntents.swift in Sources */,
 				E91234560006 /* AlarmService.swift in Sources */,
 				E91234560030 /* Services/SafetyService.swift in Sources */,
 				E91234560015 /* OnboardingView.swift in Sources */,
 				E91234560016 /* AnalyticsTab.swift in Sources */,
 				E91234560017 /* LanguagePickerView.swift in Sources */,
+				E91234560018 /* NFCDeepLinkResolverView.swift in Sources */,
 				E91234720015 /* AppLogo.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -364,6 +372,7 @@
 				CODE_SIGN_ENTITLEMENTS = GetUp/GetUp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = KWCAPM9793;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GetUp/Info.plist;
@@ -380,7 +389,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = de.felix.getup;
+				PRODUCT_BUNDLE_IDENTIFIER = de.felixschmidt.getup.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -396,6 +405,7 @@
 				CODE_SIGN_ENTITLEMENTS = GetUp/GetUp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = KWCAPM9793;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GetUp/Info.plist;
@@ -412,7 +422,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = de.felix.getup;
+				PRODUCT_BUNDLE_IDENTIFIER = de.felixschmidt.getup.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
