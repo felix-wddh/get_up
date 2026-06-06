@@ -67,93 +67,6 @@
     "1.0.0 (Build 1)" : {
 
     },
-    "27 hours is a 13-movie marathon. Or one Lord of the Rings extended trilogy with snack breaks." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 Stunden sind ein 13-Filme-Marathon. Oder eine Herr-der-Ringe-Extended-Trilogie mit Snack-Pausen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 horas equivalen a un maratón de 13 películas. O una trilogía extendida de El Señor de los Anillos con pausas para picar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 heures, c'est un marathon de 13 films. Ou une trilogie étendue du Seigneur des anneaux avec des pauses goûter."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 ore sono una maratona da 13 film. O una trilogia estesa del Signore degli Anelli con pause snack."
-          }
-        }
-      }
-    },
-    "27 hours is roughly enough to finish books 1, 2, and 3 cover-to-cover." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 Stunden reichen ungefähr, um Buch 1, 2 und 3 von vorne bis hinten zu lesen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 horas son aproximadamente lo que se necesita para terminar los libros 1, 2 y 3 de cabo a rabo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 heures, c'est à peu près ce qu'il faut pour terminer les tomes 1, 2 et 3 de bout en bout."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "27 ore sono più o meno quanto serve per finire i libri 1, 2 e 3 dall'inizio alla fine."
-          }
-        }
-      }
-    },
-    "162 mornings of coffee" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "162 Morgen mit Kaffee"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "162 mañanas de café"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "162 matins avec un café"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "162 mattine con un caffè"
-          }
-        }
-      }
-    },
     "About" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -530,35 +443,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Collega un tag NFC per fermare questa sveglia"
-          }
-        }
-      }
-    },
-    "Brewing and actually enjoying a cup takes ~10 minutes. You reclaimed 162 of them." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Tasse aufbrühen und in Ruhe genießen dauert etwa 10 Minuten. Du hast dir 162 davon zurückgeholt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparar y disfrutar una taza lleva unos 10 minutos. Has recuperado 162."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Préparer et savourer une tasse prend environ 10 minutes. Tu en as récupéré 162."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparare e gustarsi davvero una tazza richiede circa 10 minuti. Tu te ne sei ripreso 162."
           }
         }
       }
@@ -2170,35 +2054,6 @@
         }
       }
     },
-    "Ran an extra 130 km" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zusätzliche 130 km gelaufen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "130 km extra corriendo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couru 130 km de plus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corso 130 km in più"
-          }
-        }
-      }
-    },
     "Rate GetUp" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2224,35 +2079,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valuta GetUp"
-          }
-        }
-      }
-    },
-    "Read 3 Harry Potter books" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3 Harry-Potter-Bücher lesen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leer 3 libros de Harry Potter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lire 3 tomes de Harry Potter"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leggere 3 libri di Harry Potter"
           }
         }
       }
@@ -3093,35 +2919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rispetto alla media di chi resta a letto. Ogni mattina che scansioni, regali minuti veri al tuo io futuro."
-          }
-        }
-      }
-    },
-    "Watched 13 movies" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "13 Filme geschaut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vistas 13 películas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Regardé 13 films"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visti 13 film"
           }
         }
       }

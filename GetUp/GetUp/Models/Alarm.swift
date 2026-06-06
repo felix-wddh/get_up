@@ -217,3 +217,70 @@ final class AlarmEntity {
         updatedAt = Date()
     }
 }
+
+enum MetricsHardening {
+    static let marker = 67
+}
+
+enum AppMetrics {
+    static func activeAlarmCount(from alarms: [AlarmEntity]) -> Int {
+        alarms.filter(\.isEnabled).count
+    }
+
+    static func nfcBoundAlarmCount(from alarms: [AlarmEntity]) -> Int {
+        alarms.filter { $0.requiresNFC && $0.tagIdentifierHash != nil }.count
+    }
+
+    static func scheduledGetUpDates(
+        from alarms: [AlarmEntity],
+        today: Date = Date(),
+        calendar inputCalendar: Calendar = .current
+    ) -> Set<Date> {
+        var calendar = inputCalendar
+        calendar.timeZone = inputCalendar.timeZone
+
+        let todayStart = calendar.startOfDay(for: today)
+        let startDate = calendar.date(byAdding: .year, value: -1, to: todayStart) ?? todayStart
+        let endDate = calendar.date(byAdding: .year, value: 1, to: todayStart) ?? todayStart
+
+        var dates: Set<Date> = []
+
+        for alarm in alarms where alarm.isEnabled && alarm.requiresNFC && alarm.tagIdentifierHash != nil {
+            if alarm.repeatDays.isRepeating {
+                var day = max(calendar.startOfDay(for: alarm.createdAt), startDate)
+                while day <= endDate {
+                    let weekday = calendar.component(.weekday, from: day)
+                    if alarm.repeatDays.weekdays.contains(weekday) {
+                        dates.insert(calendar.startOfDay(for: day))
+                    }
+                    guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                    day = nextDay
+                }
+            } else if let nextFireDate = alarm.nextFireDate {
+                dates.insert(calendar.startOfDay(for: nextFireDate))
+            }
+        }
+
+        return dates
+    }
+
+    static func scheduledUsageStreak(
+        from scheduledDates: Set<Date>,
+        today: Date = Date(),
+        calendar inputCalendar: Calendar = .current
+    ) -> Int {
+        var calendar = inputCalendar
+        calendar.timeZone = inputCalendar.timeZone
+
+        var day = calendar.startOfDay(for: today)
+        var streak = 0
+
+        while scheduledDates.contains(day) {
+            streak += 1
+            guard let previousDay = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previousDay
+        }
+
+        return streak
+    }
+}

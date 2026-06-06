@@ -1,25 +1,31 @@
 import SwiftUI
+import SwiftData
 
-/// Analytics tab — shows how much time the user has saved by scanning
-/// their NFC tag instead of snoozing, how they compare to other GetUp
-/// users, and a few playful "what you could've done with that time"
-/// insights. Everything here is mock data today; the real data layer
-/// (scan times, dismiss latency, user cohorts) ships later.
+/// Analytics tab — only shows metrics backed by local app state. Metrics
+/// that need alarm fire / scan history stay visible as explicit hardening
+/// markers until the app stores those events.
 struct AnalyticsTab: View {
     @EnvironmentObject private var appState: AppState
+    @Query(sort: [SortDescriptor(\AlarmEntity.hour), SortDescriptor(\AlarmEntity.minute)])
+    private var alarms: [AlarmEntity]
 
-    // MARK: - Mock data
+    private let hardeningMarker = MetricsHardening.marker
 
-    /// Total hours reclaimed since first GetUp morning.
-    private let savedHours: Int = 27
-    private let savedMinutes: Int = 14
-    /// Average time from alarm fire → tag scan in seconds.
-    private let avgScanToday: String = "38s"
-    private let avgScanWeek: String = "42s"
-    private let avgScanAllTime: String = "47s"
-    /// Percentile rank — lower = better.
-    private let percentileRank: Int = 12
-    private let beatPercentage: Int = 88
+    private var connectedTagHashes: Set<String> {
+        var hashes = Set(alarms.compactMap(\.tagIdentifierHash))
+        if let onboardingHash = UserDefaults.standard.string(forKey: "onboardingTagHash") {
+            hashes.insert(onboardingHash)
+        }
+        return hashes
+    }
+
+    private var scheduledGetUpDates: Set<Date> {
+        AppMetrics.scheduledGetUpDates(from: alarms)
+    }
+
+    private var scheduledUsageStreak: Int {
+        AppMetrics.scheduledUsageStreak(from: scheduledGetUpDates)
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,10 +34,11 @@ struct AnalyticsTab: View {
 
                 ScrollView {
                     VStack(spacing: DesignSystem.Spacing.xl) {
-                        heroSavedCard
+                        heroSetupCard
+                        alarmMetricsCard
                         scanTimesCard
                         percentileCard
-                        insightsSection
+                        hardeningSection
                     }
                     .padding(.horizontal, DesignSystem.Spacing.lg)
                     .padding(.top, DesignSystem.Spacing.md)
@@ -52,37 +59,28 @@ struct AnalyticsTab: View {
         }
     }
 
-    // MARK: - Hero: total time saved
+    // MARK: - Hero: setup state
 
-    private var heroSavedCard: some View {
+    private var heroSetupCard: some View {
         HeroCard {
             VStack(spacing: DesignSystem.Spacing.md) {
-                Text("TIME SAVED IN YOUR LIFE")
+                Text("GETUP SETUP")
                     .font(.system(size: 12, weight: .heavy))
                     .foregroundColor(DesignSystem.Colors.textTertiary)
                     .tracking(1.4)
 
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
-                    Text("\(savedHours)")
+                    Text("\(connectedTagHashes.count)")
                         .font(.system(size: 88, weight: .heavy, design: .rounded))
                         .foregroundColor(DesignSystem.Colors.primary)
                         .tracking(-4)
-                    Text("h")
-                        .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    Text(connectedTagHashes.count == 1 ? "tag" : "tags")
+                        .font(.system(size: 28, weight: .heavy, design: .rounded))
                         .foregroundColor(DesignSystem.Colors.primary)
-                        .offset(y: -8)
-                    Text("\(savedMinutes)")
-                        .font(.system(size: 36, weight: .heavy, design: .rounded))
-                        .foregroundColor(DesignSystem.Colors.primary)
-                        .tracking(-1)
-                        .padding(.leading, 4)
-                    Text("m")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
-                        .foregroundColor(DesignSystem.Colors.primary)
-                        .offset(y: -4)
+                        .offset(y: -6)
                 }
 
-                Text("Versus the average sleep-in. Every morning you scan, you save your future self real minutes.")
+                Text("Connected tags are counted from onboarding and NFC-bound alarms stored on this device.")
                     .font(DesignSystem.Font.secondaryBody)
                     .foregroundColor(DesignSystem.Colors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -90,6 +88,32 @@ struct AnalyticsTab: View {
                     .padding(.horizontal, DesignSystem.Spacing.sm)
             }
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: - Alarm metrics
+
+    private var alarmMetricsCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
+                HStack {
+                    Text("Alarm usage")
+                        .font(DesignSystem.Font.headline)
+                        .foregroundColor(DesignSystem.Colors.textPrimary)
+                    Spacer()
+                    Image(systemName: "alarm.fill")
+                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundColor(DesignSystem.Colors.primary)
+                }
+
+                HStack(spacing: DesignSystem.Spacing.md) {
+                    metricColumn(value: "\(AppMetrics.activeAlarmCount(from: alarms))", label: "Active")
+                    divider
+                    metricColumn(value: "\(AppMetrics.nfcBoundAlarmCount(from: alarms))", label: "NFC-bound")
+                    divider
+                    metricColumn(value: "\(scheduledUsageStreak)", label: "Streak")
+                }
+            }
         }
     }
 
@@ -109,21 +133,21 @@ struct AnalyticsTab: View {
                 }
 
                 HStack(spacing: DesignSystem.Spacing.md) {
-                    scanColumn(value: avgScanToday, label: "Today")
-                    Rectangle()
-                        .fill(DesignSystem.Colors.divider)
-                        .frame(width: 1, height: 44)
-                    scanColumn(value: avgScanWeek, label: "This week")
-                    Rectangle()
-                        .fill(DesignSystem.Colors.divider)
-                        .frame(width: 1, height: 44)
-                    scanColumn(value: avgScanAllTime, label: "All-time")
+                    metricColumn(value: "\(hardeningMarker)s", label: "Today")
+                    divider
+                    metricColumn(value: "\(hardeningMarker)s", label: "This week")
+                    divider
+                    metricColumn(value: "\(hardeningMarker)s", label: "All-time")
                 }
+
+                Text("67 marks scan-latency history that is not persisted yet.")
+                    .font(DesignSystem.Font.caption)
+                    .foregroundColor(DesignSystem.Colors.textTertiary)
             }
         }
     }
 
-    private func scanColumn(value: String, label: String) -> some View {
+    private func metricColumn(value: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
                 .font(.system(size: 28, weight: .heavy, design: .rounded))
@@ -134,6 +158,12 @@ struct AnalyticsTab: View {
                 .foregroundColor(DesignSystem.Colors.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(DesignSystem.Colors.divider)
+            .frame(width: 1, height: 44)
     }
 
     // MARK: - Percentile / leaderboard comparison
@@ -150,17 +180,17 @@ struct AnalyticsTab: View {
                     )
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Top \(percentileRank)% of GetUp users")
+                        Text("Top \(hardeningMarker)% marker")
                             .font(DesignSystem.Font.headline)
                             .foregroundColor(DesignSystem.Colors.textPrimary)
-                        Text("Faster than \(beatPercentage)% of users this week.")
+                        Text("Cohort comparison needs backend/user cohort data.")
                             .font(DesignSystem.Font.secondaryBody)
                             .foregroundColor(DesignSystem.Colors.textSecondary)
                     }
                     Spacer(minLength: 0)
                 }
 
-                percentileBar(progress: Double(beatPercentage) / 100.0)
+                percentileBar(progress: Double(hardeningMarker) / 100.0)
 
                 HStack {
                     Text("Slowest")
@@ -205,41 +235,34 @@ struct AnalyticsTab: View {
         .frame(height: 22)
     }
 
-    // MARK: - Insights — playful comparisons
+    // MARK: - Hardening markers
 
-    private var insightsSection: some View {
+    private var hardeningSection: some View {
         VStack(spacing: DesignSystem.Spacing.md) {
             HStack {
-                SectionHeader("What you could've done with that time")
+                SectionHeader("Hardening markers")
                 Spacer()
             }
 
             InsightCard(
-                icon: "book.fill",
+                icon: "clock.badge.checkmark.fill",
                 accent: Color(hex: "#8B5CF6"),   // violet
-                title: "Read 3 Harry Potter books",
-                detail: "27 hours is roughly enough to finish books 1, 2, and 3 cover-to-cover."
+                title: "Time saved: 67",
+                detail: "Needs real alarm fire and successful NFC-dismiss timestamps."
             )
 
             InsightCard(
-                icon: "cup.and.saucer.fill",
+                icon: "calendar.badge.clock",
                 accent: Color(hex: "#FF8A3D"),   // orange
-                title: "162 mornings of coffee",
-                detail: "Brewing and actually enjoying a cup takes ~10 minutes. You reclaimed 162 of them."
+                title: "Wake history: 67",
+                detail: "The app can show scheduled alarm days, but not confirmed wake-up days yet."
             )
 
             InsightCard(
-                icon: "film.fill",
+                icon: "person.2.fill",
                 accent: Color(hex: "#14B8A6"),   // teal
-                title: "Watched 13 movies",
-                detail: "27 hours is a 13-movie marathon. Or one Lord of the Rings extended trilogy with snack breaks."
-            )
-
-            InsightCard(
-                icon: "figure.run",
-                accent: Color(hex: "#F43F5E"),   // rose
-                title: "Ran an extra 130 km",
-                detail: "At a steady 5 min/km pace, you could have run roughly 3 marathons in the time you saved."
+                title: "User comparison: 67",
+                detail: "Needs real cohort data before showing rankings or percentiles."
             )
         }
     }
@@ -248,8 +271,8 @@ struct AnalyticsTab: View {
 // MARK: - Insight Card
 
 /// A simple horizontal card: tinted accent icon container on the left,
-/// title + body copy on the right. Used in the Analytics tab to compare
-/// time-saved to relatable real-world activities.
+/// title + body copy on the right. Used in the Analytics tab for metrics
+/// that need a persisted event stream before they can be calculated.
 struct InsightCard: View {
     let icon: String
     let accent: Color
@@ -284,4 +307,5 @@ struct InsightCard: View {
 #Preview {
     AnalyticsTab()
         .environmentObject(AppState.shared)
+        .modelContainer(for: AlarmEntity.self, inMemory: true)
 }

@@ -16,6 +16,14 @@ struct AlarmsTab: View {
 
     private let alarmService = AlarmService.shared
 
+    private var scheduledGetUpDates: Set<Date> {
+        AppMetrics.scheduledGetUpDates(from: alarms)
+    }
+
+    private var scheduledUsageStreak: Int {
+        AppMetrics.scheduledUsageStreak(from: scheduledGetUpDates)
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -91,13 +99,13 @@ struct AlarmsTab: View {
             }
 
             StreakCard(
-                streakCount: 12,
-                title: "Streak",
-                subtitle: "Get up on time every day to build your streak."
+                streakCount: scheduledUsageStreak,
+                title: "Scheduled streak",
+                subtitle: "Consecutive days with an active NFC alarm scheduled."
             )
 
             MonthCalendarCard(
-                wakeDates: MonthCalendarCard.placeholderWakeDates()
+                scheduledDates: scheduledGetUpDates
             )
         }
     }

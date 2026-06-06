@@ -550,16 +550,16 @@ struct StreakCard: View {
 // MARK: - Month Calendar Card
 
 /// A single-month calendar card. Renders the month's days in a 6×7 grid
-/// with soft warm row backgrounds. Days the user was woken with GetUp get
-/// a filled brand-blue badge with white number; other days show the day
-/// number in `accent/orange`. Header has prev / next chevrons and a count
-/// of GetUp wake-ups within the displayed month.
+/// with soft row backgrounds. Days with an active NFC-backed GetUp alarm
+/// scheduled get a filled brand-blue badge with white number. Header has
+/// prev / next chevrons and a count of scheduled GetUp alarm days within
+/// the displayed month.
 ///
-/// Pass a `Set<Date>` of wake dates (normalized to day granularity); the
-/// component handles month navigation internally and counts wakes within
-/// the currently displayed month.
+/// Pass a `Set<Date>` of scheduled dates (normalized to day granularity);
+/// the component handles month navigation internally and counts dates
+/// within the currently displayed month.
 struct MonthCalendarCard: View {
-    let wakeDates: Set<Date>
+    let scheduledDates: Set<Date>
 
     @State private var displayedMonth: Date = Date()
 
@@ -628,17 +628,9 @@ struct MonthCalendarCard: View {
 
         return Group {
             if isCurrent {
-                if isSingular {
-                    Text("Woken with GetUp \(count) time this month.")
-                } else {
-                    Text("Woken with GetUp \(count) times this month.")
-                }
+                Text("GetUp alarm scheduled \(count) \(isSingular ? "day" : "days") this month.")
             } else {
-                if isSingular {
-                    Text("Woken with GetUp \(count) time in \(monthName).")
-                } else {
-                    Text("Woken with GetUp \(count) times in \(monthName).")
-                }
+                Text("GetUp alarm scheduled \(count) \(isSingular ? "day" : "days") in \(monthName).")
             }
         }
         .font(DesignSystem.Font.secondaryBody)
@@ -725,9 +717,9 @@ struct MonthCalendarCard: View {
     private func dayCell(day: Date?) -> some View {
         if let date = day {
             let dayNumber = calendar.component(.day, from: date)
-            let isWakeDay = wakeDates.contains(where: { calendar.isDate($0, inSameDayAs: date) })
+            let isScheduledDay = scheduledDates.contains(where: { calendar.isDate($0, inSameDayAs: date) })
 
-            if isWakeDay {
+            if isScheduledDay {
                 ZStack {
                     Circle()
                         .fill(DesignSystem.Colors.primary)
@@ -757,7 +749,7 @@ struct MonthCalendarCard: View {
     }
 
     private var wakeCountForDisplayedMonth: Int {
-        wakeDates.filter {
+        scheduledDates.filter {
             calendar.isDate($0, equalTo: displayedMonth, toGranularity: .month)
         }.count
     }
@@ -805,26 +797,6 @@ struct MonthCalendarCard: View {
                 displayedMonth = new
             }
         }
-    }
-}
-
-extension MonthCalendarCard {
-    /// Placeholder wake-date set covering several days in the current month
-    /// so the calendar visually reads correctly until the real habit data
-    /// layer ships. Picks roughly every-other-day through today.
-    static func placeholderWakeDates(today: Date = Date()) -> Set<Date> {
-        var cal = Calendar(identifier: .gregorian)
-        cal.firstWeekday = 1
-        guard let monthInterval = cal.dateInterval(of: .month, for: today) else { return [] }
-
-        var set: Set<Date> = []
-        let todayDay = cal.component(.day, from: today)
-        for offset in 0..<todayDay where offset % 2 == 0 {
-            if let date = cal.date(byAdding: .day, value: offset, to: monthInterval.start) {
-                set.insert(cal.startOfDay(for: date))
-            }
-        }
-        return set
     }
 }
 
@@ -1166,8 +1138,8 @@ struct IconButton: View {
             }
             HeroCard {
                 VStack(spacing: DesignSystem.Spacing.md) {
-                    ProgressRing(progress: 0.72, diameter: 200, value: "47", caption: "on time")
-                    Text("12-day streak")
+                    ProgressRing(progress: 0, diameter: 200, value: "0", caption: "scheduled")
+                    Text("Scheduled streak")
                         .font(DesignSystem.Font.headline)
                 }
                 .frame(maxWidth: .infinity)
