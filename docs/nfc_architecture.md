@@ -6,6 +6,7 @@
 - UI: SwiftUI.
 - Persistence: SwiftData plus UserDefaults for small app preferences.
 - Alarm runtime: AlarmKit with `ScanTagIntent` for the custom scan action and `StopRequiresNFCIntent` to convert system stop swipes into an NFC scan plus immediate re-arm.
+- Backup chain: every NFC-guarded alarm is scheduled together with 5 fixed-date backup alarms (45 s apart) that are pre-registered with the system at schedule time. The chain fires even if the user stop-swipes the main alarm and force-kills the app, because no GetUp code has to run for it. Only a successful NFC verification (or the emergency bypass) dissolves the chain; repeating alarms immediately re-register a fresh chain for the next occurrence.
 - NFC runtime: CoreNFC. The app uses `NFCTagReaderSession` for foreground reads.
 - Routing: SwiftUI state in `AppState`; URL entry points are handled at `RootView` with `onOpenURL` and Universal Link `NSUserActivity`.
 - Package manager: none. The app is an Xcode project with first-party Apple frameworks.

@@ -112,8 +112,24 @@ final class AlarmEntity {
     
     /// System alarm ID (for AlarmKit)
     var systemAlarmId: UUID?
-    
+
+    /// System IDs of the pre-scheduled backup-chain alarms (AlarmKit).
+    /// The chain is registered with the system up front so the alarm
+    /// re-fires even if the user stop-swipes and kills the app — only a
+    /// successful NFC verification dissolves it.
+    var backupAlarmIdsData: Data?
+
     // MARK: - Computed Properties
+
+    var backupAlarmIds: [UUID] {
+        get {
+            guard let data = backupAlarmIdsData else { return [] }
+            return (try? JSONDecoder().decode([UUID].self, from: data)) ?? []
+        }
+        set {
+            backupAlarmIdsData = try? JSONEncoder().encode(newValue)
+        }
+    }
     
     var repeatDays: RepeatDays {
         get {

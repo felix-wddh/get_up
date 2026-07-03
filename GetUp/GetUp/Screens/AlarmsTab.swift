@@ -562,11 +562,9 @@ struct EditAlarmSheet: View {
         Task {
             // Reschedule if enabled
             if alarm.isEnabled {
-                // Cancel old alarm
-                if let oldId = alarm.systemAlarmId {
-                    try? alarmService.cancelAlarm(id: oldId)
-                }
-                
+                // Cancel old alarm including its backup chain
+                try? alarmService.cancelAlarm(for: alarm)
+
                 // Schedule new
                 do {
                     let newId = try await alarmService.scheduleAlarm(for: alarm)
@@ -582,11 +580,9 @@ struct EditAlarmSheet: View {
     }
     
     private func deleteAlarm() {
-        // Cancel system alarm
-        if let systemId = alarm.systemAlarmId {
-            try? alarmService.cancelAlarm(id: systemId)
-        }
-        
+        // Cancel system alarm including its backup chain
+        try? alarmService.cancelAlarm(for: alarm)
+
         modelContext.delete(alarm)
         try? modelContext.save()
         dismiss()

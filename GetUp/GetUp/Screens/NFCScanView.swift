@@ -459,11 +459,32 @@ struct NFCScanView: View {
             appState.markNFCVerifiedForPendingAlarm()
         }
 
-        do {
-            try alarmService.stopAlarm(id: alarmId)
-        } catch {
-            print("❌ Failed to stop AlarmKit alarm after NFC verification: \(error)")
+        // Stop the ringing alarm AND dissolve the pre-scheduled backup chain;
+        // for repeating alarms the service re-arms a fresh chain for the next
+        // occurrence. Applies to the emergency bypass too — otherwise the
+        // chain would keep ringing after a legitimate bypass.
+        let entity = pendingAlarmEntity()
+        Task {
+            await alarmService.completeVerifiedStop(for: entity, ringingAlarmId: alarmId)
+            try? modelContext.save()
         }
+    }
+
+    /// Resolve the persisted alarm entity for the pending scan. Uses the
+    /// verification ID because the ringing alarm may be a re-armed or
+    /// backup-chain alarm whose ID is not stored on any entity.
+    private func pendingAlarmEntity() -> AlarmEntity? {
+        guard let idString = appState.pendingVerificationAlarmId ?? appState.pendingAlarmId,
+              let alarmId = UUID(uuidString: idString) else {
+            return nil
+        }
+
+        let descriptor = FetchDescriptor<AlarmEntity>(
+            predicate: #Predicate { alarm in
+                alarm.systemAlarmId == alarmId
+            }
+        )
+        return try? modelContext.fetch(descriptor).first
     }
 
     private func cancelScan() {
