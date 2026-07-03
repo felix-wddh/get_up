@@ -145,52 +145,132 @@ final class AlarmService: ObservableObject {
         
         // Schedule the alarm
         let alarm = try await manager.schedule(id: alarmId, configuration: configuration)
-        
+
         print("⏰ Scheduled alarm \(alarm.id) for \(entity.hour):\(String(format: "%02d", entity.minute))")
-        
+
+        // Pre-register the backup chain with the system. This takes the app
+        // out of the critical path: even if the user stop-swipes the main
+        // alarm and force-kills GetUp, the next chain link fires because it
+        // already lives in alarmd. Only NFC verification cancels the chain.
+        if entity.requiresNFC {
+            entity.backupAlarmIds = await scheduleBackupChain(for: entity, mainAlarmId: alarmId)
+        }
+
         await refreshCount()
         return alarmId
     }
-    
-    /// Cancel a system alarm
-    func cancelAlarm(id: UUID) throws {
-        try manager.cancel(id: id)
-        print("🗑️ Cancelled alarm \(id)")
-        
+
+    // MARK: - Backup Chain
+
+    /// How many system-owned backup alarms follow the main one, and how far
+    /// apart they fire. Together they cover the window in which a stop-swipe
+    /// plus app-kill could otherwise silence the alarm for good.
+    static let backupChainLength = 5
+    static let backupChainInterval: TimeInterval = 45
+
+    /// Schedule the backup chain for the entity's next fire date. Each link
+    /// is a fixed-date AlarmKit alarm carrying the same NFC-guarded intents
+    /// as the main alarm; `verificationAlarmId` points at the main system
+    /// alarm so the bound tag hash resolves correctly.
+    private func scheduleBackupChain(for entity: AlarmEntity, mainAlarmId: UUID) async -> [UUID] {
+        guard let fireDate = entity.nextFireDate else {
+            print("⚠️ No next fire date — skipping backup chain for \(mainAlarmId)")
+            return []
+        }
+
+        var ids: [UUID] = []
+        for link in 1...Self.backupChainLength {
+            let linkDate = fireDate.addingTimeInterval(TimeInterval(link) * Self.backupChainInterval)
+            let linkId = UUID()
+            let configuration = nfcGuardedConfiguration(
+                alarmId: linkId,
+                verificationAlarmId: mainAlarmId,
+                schedule: .fixed(linkDate),
+                title: entity.label.isEmpty ? "Get the fuck up!" : entity.label
+            )
+            do {
+                let alarm = try await manager.schedule(id: linkId, configuration: configuration)
+                ids.append(alarm.id)
+            } catch {
+                print("❌ Failed to schedule backup link \(link) for \(mainAlarmId): \(error)")
+            }
+        }
+
+        registerBackupIds(ids)
+        print("⛓️ Scheduled \(ids.count)-link backup chain for alarm \(mainAlarmId)")
+        return ids
+    }
+
+    /// Cancel every remaining link of an entity's backup chain. Called after
+    /// NFC verification and whenever the alarm is disabled, edited or deleted.
+    func cancelBackupChain(for entity: AlarmEntity) {
+        let ids = entity.backupAlarmIds
+        guard !ids.isEmpty else { return }
+
+        for id in ids {
+            try? manager.cancel(id: id)
+        }
+        unregisterBackupIds(ids)
+        entity.backupAlarmIds = []
+        print("⛓️ Cancelled \(ids.count) backup alarms")
+
         Task {
             await refreshCount()
         }
     }
 
-    /// Stop a currently ringing system alarm after NFC verification.
-    func stopAlarm(id: UUID) throws {
+    /// Full post-verification teardown: stop the ringing alarm, dissolve the
+    /// backup chain, and — for repeating alarms — immediately pre-register a
+    /// fresh chain for the next occurrence.
+    func completeVerifiedStop(for entity: AlarmEntity?, ringingAlarmId: UUID) async {
         do {
-            try manager.stop(id: id)
-            print("🛑 Stopped alarm \(id) after NFC verification")
+            try stopAlarm(id: ringingAlarmId)
         } catch {
-            print("⚠️ Stop failed for alarm \(id), cancelling instead: \(error)")
-            try manager.cancel(id: id)
-            print("🗑️ Cancelled alarm \(id) after NFC verification")
+            print("❌ Failed to stop ringing alarm \(ringingAlarmId): \(error)")
         }
 
-        Task {
-            await refreshCount()
+        guard let entity else { return }
+        cancelBackupChain(for: entity)
+
+        if entity.repeatDays.isRepeating, entity.isEnabled, let mainId = entity.systemAlarmId {
+            entity.backupAlarmIds = await scheduleBackupChain(for: entity, mainAlarmId: mainId)
         }
     }
 
-    /// Re-arm an alarm immediately after a system stop swipe. This keeps the
-    /// swipe non-final while iOS still owns the unavoidable stop control.
-    func rearmStoppedAlarmForNFC(verificationAlarmId: UUID) async throws -> UUID {
-        let alarmId = UUID()
-        let schedule = AlarmKit.Alarm.Schedule.fixed(Date().addingTimeInterval(1))
+    /// Track which system alarm IDs are chain links so the published
+    /// `scheduledCount` ("N active" in the UI) only counts user-visible
+    /// alarms. Persisted in UserDefaults to survive relaunches.
+    private static let backupRegistryKey = "backupAlarmIdRegistry"
 
+    private var backupIdRegistry: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.backupRegistryKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: Self.backupRegistryKey) }
+    }
+
+    private func registerBackupIds(_ ids: [UUID]) {
+        backupIdRegistry.formUnion(ids.map(\.uuidString))
+    }
+
+    private func unregisterBackupIds(_ ids: [UUID]) {
+        backupIdRegistry.subtract(ids.map(\.uuidString))
+    }
+
+    /// Shared NFC-guarded alarm configuration: system popup with the "Scan
+    /// NFC" secondary button, guarded stop intent, scan intent. Used by the
+    /// backup chain and the post-stop re-arm.
+    private func nfcGuardedConfiguration(
+        alarmId: UUID,
+        verificationAlarmId: UUID,
+        schedule: AlarmKit.Alarm.Schedule,
+        title: String = "Scan NFC to stop alarm"
+    ) -> AlarmManager.AlarmConfiguration<GetUpAlarmMetadata> {
         let scanButton = AlarmButton(
             text: "Scan NFC to stop alarm",
             textColor: .white,
             systemImageName: "sensor.tag.radiowaves.forward"
         )
         let alertPresentation = AlarmPresentation.Alert(
-            title: "Scan NFC to stop alarm",
+            title: LocalizedStringResource(stringLiteral: title),
             secondaryButton: scanButton,
             secondaryButtonBehavior: .custom
         )
@@ -218,29 +298,74 @@ final class AlarmService: ObservableObject {
             verificationAlarmId: verificationAlarmId.uuidString
         )
 
-        let configuration = AlarmManager.AlarmConfiguration<GetUpAlarmMetadata>.alarm(
+        return AlarmManager.AlarmConfiguration<GetUpAlarmMetadata>.alarm(
             schedule: schedule,
             attributes: attributes,
             stopIntent: guardedStopIntent,
             secondaryIntent: scanIntent
         )
+    }
+    
+    /// Cancel a system alarm
+    func cancelAlarm(id: UUID) throws {
+        try manager.cancel(id: id)
+        unregisterBackupIds([id])
+        print("🗑️ Cancelled alarm \(id)")
+
+        Task {
+            await refreshCount()
+        }
+    }
+
+    /// Stop a currently ringing system alarm after NFC verification.
+    func stopAlarm(id: UUID) throws {
+        do {
+            try manager.stop(id: id)
+            print("🛑 Stopped alarm \(id) after NFC verification")
+        } catch {
+            print("⚠️ Stop failed for alarm \(id), cancelling instead: \(error)")
+            try manager.cancel(id: id)
+            print("🗑️ Cancelled alarm \(id) after NFC verification")
+        }
+        unregisterBackupIds([id])
+
+        Task {
+            await refreshCount()
+        }
+    }
+
+    /// Re-arm an alarm immediately after a system stop swipe. This keeps the
+    /// swipe non-final while iOS still owns the unavoidable stop control.
+    /// The pre-scheduled backup chain covers the case where this re-arm never
+    /// runs (e.g. the app process is killed before the intent executes) —
+    /// this call just closes the gap down to ~1 second.
+    func rearmStoppedAlarmForNFC(verificationAlarmId: UUID) async throws -> UUID {
+        let alarmId = UUID()
+        let configuration = nfcGuardedConfiguration(
+            alarmId: alarmId,
+            verificationAlarmId: verificationAlarmId,
+            schedule: .fixed(Date().addingTimeInterval(1))
+        )
 
         let alarm = try await manager.schedule(id: alarmId, configuration: configuration)
+        // Transient — keep it out of the user-visible "N active" count.
+        registerBackupIds([alarm.id])
         print("🔁 Re-armed NFC-required alarm \(alarm.id) for verification alarm \(verificationAlarmId)")
 
         await refreshCount()
         return alarm.id
     }
     
-    /// Cancel alarm by entity
+    /// Cancel alarm by entity, including its backup chain
     func cancelAlarm(for entity: AlarmEntity) throws {
+        cancelBackupChain(for: entity)
         guard let systemId = entity.systemAlarmId else {
             print("⚠️ No system alarm ID for entity \(entity.id)")
             return
         }
         try cancelAlarm(id: systemId)
     }
-    
+
     /// Cancel all system alarms
     func cancelAll() async {
         do {
@@ -252,6 +377,7 @@ final class AlarmService: ObservableObject {
         } catch {
             print("❌ Failed to cancel alarms: \(error)")
         }
+        backupIdRegistry = []
         await refreshCount()
     }
     
@@ -282,11 +408,13 @@ final class AlarmService: ObservableObject {
         return try manager.alarms
     }
     
-    /// Refresh scheduled count
+    /// Refresh scheduled count. Backup-chain links and transient re-arms are
+    /// excluded so the UI's "N active" reflects user-visible alarms only.
     private func refreshCount() async {
         do {
             let alarms = try manager.alarms
-            scheduledCount = alarms.count
+            let backups = backupIdRegistry
+            scheduledCount = alarms.filter { !backups.contains($0.id.uuidString) }.count
         } catch {
             print("❌ Failed to fetch alarms: \(error)")
             scheduledCount = 0
