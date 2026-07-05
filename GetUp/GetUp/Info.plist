@@ -39,6 +39,8 @@
 	<string>1</string>
 	<key>GETUP_NFC_API_BASE_URL</key>
 	<string></string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NFCReaderUsageDescription</key>

@@ -399,26 +399,8 @@ struct NFCScanView: View {
     }
 
     private func loadExpectedTagHash() {
-        let verificationAlarmIdString = appState.pendingVerificationAlarmId ?? appState.pendingAlarmId
-        guard let alarmIdString = verificationAlarmIdString,
-              let alarmId = UUID(uuidString: alarmIdString) else {
-            print("⚠️ No pending alarm ID")
-            return
-        }
-
-        let descriptor = FetchDescriptor<AlarmEntity>(
-            predicate: #Predicate { alarm in
-                alarm.systemAlarmId == alarmId
-            }
-        )
-
-        do {
-            let results = try modelContext.fetch(descriptor)
-            expectedTagHash = results.first?.tagIdentifierHash
-            print("🔐 Expected tag hash: \(expectedTagHash?.prefix(16) ?? "none")")
-        } catch {
-            print("❌ Failed to fetch alarm: \(error)")
-        }
+        expectedTagHash = pendingAlarmEntity()?.tagIdentifierHash
+        print("🔐 Expected tag hash: \(expectedTagHash?.prefix(16) ?? "none")")
     }
 
     private func startVerification() {
