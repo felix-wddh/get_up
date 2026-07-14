@@ -234,10 +234,6 @@ final class AlarmEntity {
     }
 }
 
-enum MetricsHardening {
-    static let marker = 67
-}
-
 enum AppMetrics {
     static func activeAlarmCount(from alarms: [AlarmEntity]) -> Int {
         alarms.filter(\.isEnabled).count

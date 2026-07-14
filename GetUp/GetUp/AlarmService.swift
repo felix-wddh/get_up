@@ -21,6 +21,19 @@ struct GetUpAlarmMetadata: AlarmMetadata {
     }
 }
 
+// MARK: - Errors
+
+/// Raised when an alarm can't be scheduled because AlarmKit isn't authorized.
+/// Distinct from a generic AlarmKit failure so call sites can show the
+/// "enable alarms in Settings" path instead of failing silently.
+enum AlarmAuthError: LocalizedError {
+    case notAuthorized
+
+    var errorDescription: String? {
+        "Alarms are turned off. Enable them in Settings so GetUp can wake you."
+    }
+}
+
 // MARK: - Alarm Service
 
 /// Service for managing alarms via AlarmKit (iOS 26)
@@ -55,11 +68,33 @@ final class AlarmService: ObservableObject {
     func checkAuthorization() {
         authorizationState = manager.authorizationState
     }
+
+    /// Single choke-point that every scheduling path funnels through. Requests
+    /// authorization once if it's still undetermined, then throws
+    /// `AlarmAuthError.notAuthorized` if the user hasn't granted it. This makes
+    /// a missing permission fail *loudly* instead of an alarm silently never
+    /// being scheduled.
+    @discardableResult
+    func ensureAuthorized() async throws -> AlarmManager.AuthorizationState {
+        var state = manager.authorizationState
+        if state == .notDetermined {
+            state = try await manager.requestAuthorization()
+        }
+        authorizationState = state
+        guard state == .authorized else {
+            throw AlarmAuthError.notAuthorized
+        }
+        return state
+    }
     
     // MARK: - Schedule Alarm
     
     /// Schedule a system alarm for an AlarmEntity
     func scheduleAlarm(for entity: AlarmEntity) async throws -> UUID {
+        // Never schedule without authorization — otherwise the alarm silently
+        // never rings. Throws AlarmAuthError.notAuthorized if not granted.
+        try await ensureAuthorized()
+
         let alarmId = UUID()
         
         // Calculate time for the alarm

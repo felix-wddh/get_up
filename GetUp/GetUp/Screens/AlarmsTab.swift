@@ -232,8 +232,14 @@ struct AlarmsTab: View {
                     alarm.systemAlarmId = systemId
                 } catch {
                     print("❌ Failed to schedule: \(error)")
-                    // Revert on failure
+                    // Revert on failure so the toggle reflects reality.
                     alarm.isEnabled = wasEnabled
+                    // Surface a missing/denied alarm permission instead of
+                    // failing silently — otherwise the alarm never rings.
+                    if error is AlarmAuthError {
+                        authState = AlarmManager.shared.authorizationState
+                        showAuthAlert = true
+                    }
                 }
             } else {
                 // Cancel the alarm
@@ -571,9 +577,16 @@ struct EditAlarmSheet: View {
                     alarm.systemAlarmId = newId
                 } catch {
                     print("❌ Failed to reschedule: \(error)")
+                    // Don't silently save a disarmed alarm — tell the user why
+                    // (most likely alarm permission is off) and keep the sheet open.
+                    errorMessage = (error as? AlarmAuthError)?.localizedDescription
+                        ?? "Failed to schedule alarm: \(error.localizedDescription)"
+                    showError = true
+                    isSaving = false
+                    return
                 }
             }
-            
+
             try? modelContext.save()
             dismiss()
         }

@@ -316,10 +316,13 @@ struct CreateAlarmSheet: View {
                 print("✅ Created and scheduled alarm: \(alarm.timeString)")
                 dismiss()
             } catch {
-                errorMessage = "Failed to schedule alarm: \(error.localizedDescription)"
+                // Show the "enable alarms in Settings" reason for a missing
+                // permission; a generic message otherwise.
+                errorMessage = (error as? AlarmAuthError)?.localizedDescription
+                    ?? "Failed to schedule alarm: \(error.localizedDescription)"
                 showError = true
                 isSaving = false
-                
+
                 // Remove the entity on failure
                 modelContext.delete(alarm)
             }
